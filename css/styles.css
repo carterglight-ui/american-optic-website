@@ -804,6 +804,8 @@ ul { list-style: none; padding: 0; }
   letter-spacing: -.02em;
   font-variant-numeric: tabular-nums;
 }
+.tier__price--contact { font-size: 24px; letter-spacing: -.01em; }
+.scope-panel__price--contact { font-size: 30px; }
 .tier__price small { font-size: 13px; font-weight: 500; color: var(--text-mute); letter-spacing: 0; display: block; font-family: var(--font-body); margin-top: 2px; }
 .tier__bestfor {
   font-size: 13px;

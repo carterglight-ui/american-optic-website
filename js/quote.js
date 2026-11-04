@@ -14,7 +14,6 @@
   var q = (params.get("q") || "").trim();
   var category = (params.get("category") || "").trim();
   var tier = (params.get("tier") || "").trim();
-  var price = (params.get("price") || "").trim();
   var scope = (params.get("scope") || "").trim();
 
   /* ---- Tailor the intro copy to how the visitor got here ---------- */
@@ -29,11 +28,11 @@
     titleEl.textContent = "Let’s find you the right fit";
     blurbEl.textContent = (CAT && CAT.OFF_SCOPE_MESSAGE) ||
       "We may not specialize in this area, but contact us so we can better understand your vision to build you a custom quote or refer you to someone who can.";
-    contextLine = category ? "Enquiry type: " + category + (q ? " (“" + q + "”)" : "") : (q ? "Enquiry: “" + q + "”" : "");
+    contextLine = category ? "Inquiry type: " + category + (q ? " (“" + q + "”)" : "") : (q ? "Inquiry: “" + q + "”" : "");
   } else if (category && tier) {
     titleEl.textContent = "Let’s get you an exact quote";
-    blurbEl.textContent = "You were looking at the " + tier + " estimate (~$" + Number(price || 0).toLocaleString("en-US") + ") for " + category + ". Every quote is custom, and the details below help us nail the number.";
-    contextLine = "Interested in: " + category + ", " + tier + " (~$" + Number(price || 0).toLocaleString("en-US") + ")" + (q ? '\nOriginal request: "' + q + '"' : "");
+    blurbEl.textContent = "You were looking at the " + tier + " option for " + category + ". Every quote is custom, and the details below help us put together exact pricing.";
+    contextLine = "Interested in: " + category + ", " + tier + " option" + (q ? '\nOriginal request: "' + q + '"' : "");
   } else if (category) {
     titleEl.textContent = "Let’s build your quote";
     blurbEl.textContent = "Tell us about the " + category.toLowerCase() + " project and we'll follow up with exact pricing.";

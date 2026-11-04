@@ -12,27 +12,25 @@
    - IN_SCOPE: the business types AO actually markets to, plus a broad
      GENERAL bucket of everyday production words (video, photography,
      editing, marketing, etc.) that catches anything else reasonable.
-     These all get the 3-tier estimate (Starter / Basic / Top Tier),
-     using the SAME pricing structure ($750 / $2,000 / $3,500).
-   - INDUSTRIAL: drone / construction / aerial. Pricing genuinely varies
-     by site, so it gets a single "from $X" panel instead of 3 tiers.
+     These all get the 3-option recommendation (Starter / Basic / Top Tier).
+     No prices are shown anywhere; every option says "Contact for pricing".
+   - INDUSTRIAL: drone / construction / aerial. Scope genuinely varies
+     by site, so it gets a single panel instead of 3 options.
    - Anything matching neither list falls back to the same referral
      message as OFFSCOPE.
    ============================================================ */
 window.AO_CATALOG = (function () {
   "use strict";
 
-  /* ---- Shared tier framing + pricing (identical for every in-scope category) */
+  /* ---- Shared option framing (identical for every in-scope category) */
   var TIER_META = {
     starter: {
       name: "Starter",
-      price: 750,
       tagline: "A quick content batch.",
       bestFor: "Testing the water with a single shoot."
     },
     basic: {
       name: "Basic",
-      price: 2000,
       tagline: "A full content package.",
       bestFor: "The most common plan for dealerships & SMBs.",
       featured: true,
@@ -40,7 +38,6 @@ window.AO_CATALOG = (function () {
     },
     top: {
       name: "Top Tier",
-      price: 3500,
       tagline: "Go all-in for a push.",
       bestFor: "Brands ready to produce at scale."
     }
@@ -146,8 +143,8 @@ window.AO_CATALOG = (function () {
       key: "general", type: "tier", label: "Video & Content",
       match: ["video", "videography", "photos", "photography", "editing", "marketing", "campaign", "cinematic", "concept", "film", "cinematography", " media ", "freelance video", "quick shoot", "big shoot"],
       eyebrow: "Video & content",
-      headline: "Let's put a number on it",
-      blurb: "Here's a typical starting point for a project like this. We'll nail the exact scope once we talk.",
+      headline: "Here's what we'd recommend",
+      blurb: "Three ways we would approach a project like this. We'll nail the exact scope once we talk.",
       flavor: {
         starter: "One clear deliverable, scoped after a quick call",
         basic: "A fuller shoot day, scoped to your project",
@@ -156,14 +153,13 @@ window.AO_CATALOG = (function () {
     }
   ];
 
-  /* ---- Industrial / drone: pricing genuinely varies ----------------- */
+  /* ---- Industrial / drone: scope genuinely varies ------------------- */
   var INDUSTRIAL = {
     key: "industrial", type: "industrial", label: "Industrial & Aerial",
     match: ["construction", "drone", "aerial", "industrial", "manufacturing", "warehouse", "job site", "jobsite", "infrastructure", "facility video", "site visit", "roofing", "solar site", "progress footage"],
     eyebrow: "Industrial & aerial",
     headline: "Scale, safety and progress on camera",
     blurb: "Drone and ground coverage for construction, manufacturing and infrastructure. Licensed and insured.",
-    startingFrom: 1000,
     includes: ["Site visit & flight plan", "Licensed & insured drone pilot", "Aerial + ground b-roll", "One fully edited video"]
   };
 

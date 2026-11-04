@@ -2,10 +2,10 @@
    American Optic Media — results renderer
    Reads ?q= from the URL, asks js/catalog.js what it is, then
    renders one of three things:
-     - tier grid (3 estimates)         → in-scope categories
-     - a "from $X, varies" panel       → industrial / drone
-     - a referral / custom-quote panel → everything off-scope
-   Edit pricing & copy in js/catalog.js, not here.
+     - tier grid (3 recommended options) → in-scope categories
+     - a "contact for pricing" panel     → industrial / drone
+     - a referral / custom-quote panel   → everything off-scope
+   Edit scope & copy in js/catalog.js, not here. No prices are shown.
    ============================================================ */
 (function () {
   "use strict";
@@ -19,7 +19,6 @@
     if (ctx.q) params.set("q", ctx.q);
     if (ctx.category) params.set("category", ctx.category);
     if (ctx.tier) params.set("tier", ctx.tier);
-    if (ctx.price) params.set("price", ctx.price);
     if (ctx.scope) params.set("scope", ctx.scope);
     var qs = params.toString();
     return "quote.html" + (qs ? "?" + qs : "");
@@ -58,8 +57,8 @@
       article.appendChild(head);
 
       var price = document.createElement("p");
-      price.className = "tier__price";
-      price.innerHTML = CAT.money(meta.price) + "<small>estimated starting price</small>";
+      price.className = "tier__price tier__price--contact";
+      price.innerHTML = "Contact for pricing<small>Quoted to fit your project</small>";
       article.appendChild(price);
 
       var bestfor = document.createElement("p");
@@ -80,9 +79,9 @@
 
       var cta = document.createElement("a");
       cta.className = "btn " + (meta.featured ? "btn--primary" : "btn--ghost");
-      cta.innerHTML = "Get my custom quote " + '<svg aria-hidden="true"><use href="#i-arrow"/></svg>';
-      cta.href = quoteUrl({ q: query, category: cat.label, tier: meta.name, price: meta.price });
-      cta.setAttribute("aria-label", "Get a custom quote based on the " + meta.name + " estimate");
+      cta.innerHTML = "Contact for pricing " + '<svg aria-hidden="true"><use href="#i-arrow"/></svg>';
+      cta.href = quoteUrl({ q: query, category: cat.label, tier: meta.name });
+      cta.setAttribute("aria-label", "Contact us for pricing on the " + meta.name + " option");
       article.appendChild(cta);
 
       frag.appendChild(article);
@@ -108,13 +107,13 @@
     tiersEl.innerHTML =
       '<div class="scope-panel">' +
         '<p class="eyebrow eyebrow--accent">' + esc(cat.label) + '</p>' +
-        '<p class="scope-panel__price">' + CAT.money(cat.startingFrom) + '<small>starting from, varies by site, access & scope</small></p>' +
+        '<p class="scope-panel__price scope-panel__price--contact">Contact for pricing<small>varies by site, access &amp; scope</small></p>' +
         '<ul class="scope-panel__list">' +
           cat.includes.map(function (t) { return "<li>" + svgCheck() + "<span>" + esc(t) + "</span></li>"; }).join("") +
         "</ul>" +
         '<p class="scope-panel__foot">Every drone & industrial job is different. Tell us about the site and scope and we’ll build an exact quote.</p>' +
         '<div class="scope-panel__actions">' +
-          '<a class="btn btn--primary" href="' + quoteUrl({ q: query, category: cat.label }) + '">Get a custom quote <svg aria-hidden="true"><use href="#i-arrow"/></svg></a>' +
+          '<a class="btn btn--primary" href="' + quoteUrl({ q: query, category: cat.label }) + '">Contact for pricing <svg aria-hidden="true"><use href="#i-arrow"/></svg></a>' +
         "</div>" +
       "</div>";
 

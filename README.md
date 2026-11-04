@@ -103,33 +103,21 @@ If you get official vector (SVG) logos later, drop them in `assets/` and swap th
 
 ## 4. How the search → results flow works
 
-Everything about scope and pricing lives in **`js/catalog.js`**. There are
+Everything about scope lives in **`js/catalog.js`**. **No prices are shown anywhere on the site.** There are
 three possible outcomes for a search, decided by `detect()` scoring the typed
 text against keyword lists:
 
-1. **In-scope categories → the 3-tier estimate.** Automotive & Marine, Social
-   & Promo, Commercial, Corporate & Training, Testimonial, and Corporate Events.
-   All six use the **same pricing** — Starter $750, Basic $2,000, Top Tier
-   $3,500 — because that's the structure you gave for "any business." Each
-   category only changes the headline, blurb, and one flavour line per tier
-   (e.g. automotive's Starter adds "Shot at your dealership or lot"). The
-   shared deliverables (3 videos, 10 reels, etc.) live in `SHARED_BASE`.
-   Every tier page also shows a fixed note that full broadcast commercials
-   with actors can run **up to $10,000**, and pushes to `quote.html` for an
-   exact number.
-2. **Industrial & Aerial (drone/construction) → a "from $1,000, varies" panel.**
-   No 3-tier grid, since you said this genuinely depends on the site. The
-   `$1,000` starting figure in `INDUSTRIAL.startingFrom` is a **placeholder —
-   confirm or change this number**, it's the one figure you didn't give me.
-3. **Everything else → the referral / custom-quote message.** Weddings,
-   personal events, real estate, product/e-commerce, film & music video, and
-   anything unrecognised all show the same line you asked for: *"We may not
-   specialize in this area, but contact us so we can better understand your
-   vision to build you a custom quote or refer you to someone who can."* —
-   plus a button to the quote form and your phone number. Only a handful of
-   keywords trigger the tiered categories; everything else safely falls here.
+1. **In-scope categories → three recommended options** (Starter, Basic, Top Tier).
+   Each shows what is included and a "Contact for pricing" button that opens the quote
+   form with the category and option pre-filled. Each category changes the headline,
+   blurb, and one flavor line per option. Shared deliverables live in `SHARED_BASE`.
+2. **Industrial & Aerial (drone/construction) → a single "Contact for pricing" panel.**
+3. **Everything else → the referral / custom-quote message.** Weddings, personal
+   events, real estate, VFX/animation, film & music video, and anything unrecognised show
+   the line: *"We may not specialize in this area, but contact us so we can better
+   understand your vision to build you a custom quote or refer you to someone who can."*
 
-### Editing pricing or copy
+### Editing scope or copy
 
 All in `js/catalog.js`:
 
@@ -138,11 +126,11 @@ All in `js/catalog.js`:
 - **Change one category's headline/blurb/flavour line** → edit that entry in `IN_SCOPE`.
 - **Add a new in-scope category** → copy a block in `IN_SCOPE`, give it a `key`,
   `label`, `match` keywords, `eyebrow`, `headline`, `blurb`, and one `flavor`
-  line per tier. It automatically gets the standard $750/$2,000/$3,500 pricing.
+  line per tier.
 - **Move a category from "referral" to "gets an estimate"** (or the reverse) →
   cut its block between `OFFSCOPE` and `IN_SCOPE`.
 - **Change the referral message** → edit `OFF_SCOPE_MESSAGE`.
-- **Change the industrial starting price / included items** → edit `INDUSTRIAL`.
+- **Change the industrial included items** → edit `INDUSTRIAL`.
 
 `js/results.js` just renders whatever `catalog.js` decides — you shouldn't
 need to touch it for pricing or wording changes.

@@ -13,11 +13,11 @@
   /* ---- Contact links from config --------------------------------- */
   function mailtoQuote(extra) {
     var email = CFG.email || "";
-    var subject = "Video project enquiry: American Optic Media";
+    var subject = "Video project inquiry: American Optic Media";
     var lines = ["Hi American Optic Media,", ""];
     if (extra && extra.query) lines.push('What I need: "' + extra.query + '"');
     if (extra && extra.category) lines.push("Category: " + extra.category);
-    if (extra && extra.tier) lines.push("Interested tier: " + extra.tier + (extra.price ? " (" + extra.price + ")" : ""));
+    if (extra && extra.tier) lines.push("Interested option: " + extra.tier);
     lines.push("", "A bit about the project:", "");
     lines.push("Timeline:", "Budget range:", "", "Thanks!");
     return "mailto:" + email +
