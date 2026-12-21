@@ -17,21 +17,26 @@ const SHOE = [0x18181a, 0xeeeeea, 0x5a3a24, 0x2a2a2e];
 
 // body parts: geometry, pivot, colour slot
 function partGeoms() {
-  const leg = new THREE.CapsuleGeometry(.068, .74, 4, 8); leg.translate(0, -.37, 0);
-  const arm = new THREE.CapsuleGeometry(.05, .56, 4, 8); arm.translate(0, -.28, 0);
-  const shoe = new THREE.BoxGeometry(.1, .07, .24); shoe.translate(0, -.84, .04);
-  const torso = new THREE.CapsuleGeometry(.16, .34, 4, 10); torso.scale(1.15, 1, .68);
-  const pelvis = new THREE.CapsuleGeometry(.13, .1, 4, 8); pelvis.rotateZ(Math.PI / 2); pelvis.scale(1, 1, .75);
-  const head = new THREE.SphereGeometry(.105, 12, 10); head.scale(1, 1.12, 1.05);
-  const hair = new THREE.SphereGeometry(.113, 12, 8, 0, Math.PI * 2, 0, Math.PI * .56); hair.scale(1, 1.1, 1.08);
+  const thigh = new THREE.CapsuleGeometry(.074, .33, 4, 10); thigh.translate(0, -.2, 0);
+  const shin = new THREE.CapsuleGeometry(.056, .34, 4, 10); shin.translate(0, -.2, 0);
+  const shoe = new THREE.CapsuleGeometry(.048, .15, 3, 8); shoe.rotateX(Math.PI / 2); shoe.scale(1.1, .8, 1); shoe.translate(0, -.45, .045);
+  const upper = new THREE.CapsuleGeometry(.05, .22, 4, 8); upper.translate(0, -.14, 0);
+  const fore = new THREE.CapsuleGeometry(.043, .2, 4, 8); fore.translate(0, -.13, 0);
+  const hand = new THREE.SphereGeometry(.042, 8, 6); hand.scale(.8, 1.2, .9); hand.translate(0, -.3, 0);
+  const torso = new THREE.CapsuleGeometry(.155, .3, 4, 12); torso.scale(1.2, 1, .64);
+  const pelvis = new THREE.CapsuleGeometry(.13, .08, 4, 10); pelvis.rotateZ(Math.PI / 2); pelvis.scale(1, 1, .74);
+  const neck = new THREE.CylinderGeometry(.045, .05, .11, 8);
+  const head = new THREE.SphereGeometry(.1, 14, 12); head.scale(.92, 1.15, 1.02);
+  const hair = new THREE.SphereGeometry(.106, 14, 8, 0, Math.PI * 2, 0, Math.PI * .55); hair.scale(.95, 1.1, 1.08);
+  const hairLong = mergeG([hair.clone(), new THREE.CapsuleGeometry(.07, .14, 3, 8).scale(1.35, 1, .55).translate(0, -.1, -.06)]);
   const bag = new THREE.BoxGeometry(.08, .3, .26);
-  const eye = new THREE.SphereGeometry(.013, 8, 6);
-  const eyes = mergeG([eye.clone().translate(.036, .018, .094), eye.clone().translate(-.036, .018, .094)]);
-  const nose = new THREE.ConeGeometry(.016, .04, 6); nose.rotateX(Math.PI / 2); nose.translate(0, -.012, .11);
+  const nose = new THREE.ConeGeometry(.014, .036, 6); nose.rotateX(Math.PI / 2); nose.translate(0, -.012, .1);
+  const coat = new THREE.CylinderGeometry(.2, .245, .4, 14, 1, true); coat.scale(1, 1, .78);
+  const skirt = new THREE.CylinderGeometry(.16, .27, .42, 14, 1, true); skirt.scale(1, 1, .85);
   const canopy = new THREE.ConeGeometry(.56, .26, 12, 1, true); canopy.translate(0, .13, 0);
   const shaft = new THREE.CylinderGeometry(.012, .012, .9, 5); shaft.translate(0, -.45, 0);
   const umb = mergeG([canopy, shaft]);
-  return { leg, arm, shoe, torso, pelvis, head, hair, bag, eyes, nose, umb };
+  return { thigh, shin, shoe, upper, fore, hand, torso, pelvis, neck, head, hair, hairLong, bag, nose, coat, skirt, umb };
 }
 
 export function createLife(scene, world) {
@@ -69,23 +74,33 @@ export function createLife(scene, world) {
 
   const N = people.length;
   const parts = {};
-  const mk = (name, g) => { const m = new THREE.InstancedMesh(g, mat, N); m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(m); parts[name] = m; };
-  for (const name of ['legL', 'legR', 'shoeL', 'shoeR', 'armL', 'armR', 'torso', 'pelvis', 'head', 'hair', 'bag', 'eyes', 'nose', 'umb']) {
+  const mat2 = new THREE.MeshStandardMaterial({ roughness: .85, side: THREE.DoubleSide });
+  const mk = (name, g, m = mat) => { const im = new THREE.InstancedMesh(g, m, N); im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(im); parts[name] = im; };
+  for (const name of ['thighL', 'thighR', 'shinL', 'shinR', 'shoeL', 'shoeR', 'upperL', 'upperR', 'foreL', 'foreR', 'handL', 'handR', 'torso', 'pelvis', 'neck', 'head', 'hair', 'hairLong', 'bag', 'nose', 'umb']) {
     mk(name, G[name.replace(/[LR]$/, '')]);
   }
+  mk('coat', G.coat, mat2); mk('skirt', G.skirt, mat2);
+  const COAT = [0x2a2b30, 0x5a4636, 0x8a7458, 0x1f2a3a, 0x3d4a3a, 0x6e6a64, 0x9a3b2e, 0xb8ae9c];
   people.forEach((p, i) => {
-    p.h = rr(1.55, 1.92); p.w = rr(.9, 1.15); p.speed = rr(1.05, 1.5); p.phase = R() * 6.28; p.yaw = p.yaw ?? 0; p.dodge = 0;
+    p.h = rr(1.55, 1.92); p.w = rr(.9, 1.12); p.speed = rr(1.05, 1.5); p.phase = R() * 6.28; p.yaw = p.yaw ?? 0; p.dodge = 0;
     p.pos = new THREE.Vector3(p.x || 0, .15, p.z || 0);
     const skin = col(pick(SKIN)), top = col(pick(TOP)), pants = col(pick(PANTS)), shoe = col(pick(SHOE)), hair = col(pick(HAIR));
-    const shortSleeve = R() < .35;
+    const shortSleeve = R() < .3;
     p.hasBag = R() < .35;
-    parts.legL.setColorAt(i, pants); parts.legR.setColorAt(i, pants); parts.pelvis.setColorAt(i, pants);
+    p.coat = R() < .3; p.skirt = !p.coat && R() < .18; p.longHair = R() < (p.skirt ? .8 : .3);
+    const coat = col(pick(COAT)), legs = p.skirt ? (R() < .5 ? skin : col(0x1d1c20)) : pants;
+    const sleeve = p.coat ? coat : shortSleeve ? skin : top;
+    for (const k of ['thighL', 'thighR', 'shinL', 'shinR']) parts[k].setColorAt(i, legs);
+    parts.pelvis.setColorAt(i, p.skirt ? top : pants);
     parts.shoeL.setColorAt(i, shoe); parts.shoeR.setColorAt(i, shoe);
-    parts.armL.setColorAt(i, shortSleeve ? skin : top); parts.armR.setColorAt(i, shortSleeve ? skin : top);
-    parts.torso.setColorAt(i, top); parts.head.setColorAt(i, skin); parts.hair.setColorAt(i, hair);
+    for (const k of ['upperL', 'upperR', 'foreL', 'foreR']) parts[k].setColorAt(i, sleeve);
+    parts.handL.setColorAt(i, skin); parts.handR.setColorAt(i, skin); parts.neck.setColorAt(i, skin);
+    parts.torso.setColorAt(i, p.coat ? coat : top); parts.head.setColorAt(i, skin);
+    parts.hair.setColorAt(i, hair); parts.hairLong.setColorAt(i, hair);
+    parts.coat.setColorAt(i, coat); parts.skirt.setColorAt(i, col(pick([0x1d1e22, 0x6b2737, 0x2c3e64, 0xc9b79c, 0x3a3f36, 0x8c4a6a])));
     p.umbrella = R() < .72;
     parts.umb.setColorAt(i, col(pick([0x15161a, 0x15161a, 0x1f3a6e, 0x8a1f1f, 0x2d4a3a, 0xd9d4c8, 0x4a3a5a])));
-    parts.eyes.setColorAt(i, col(0x1a1410)); parts.nose.setColorAt(i, skin.clone().multiplyScalar(.92));
+    parts.nose.setColorAt(i, skin.clone().multiplyScalar(.94));
     parts.bag.setColorAt(i, col(pick([0x3a2a1e, 0x1a1a1a, 0x8a5a3a, 0xc9b28a])));
   });
   for (const k in parts) parts[k].instanceColor.needsUpdate = true;
@@ -99,7 +114,23 @@ export function createLife(scene, world) {
   [[1.18, .93], [.6, 1.34], [-.92, 1.37], [-1.78, .99]].forEach(([x, y], k) => k ? glassShape.lineTo(x, y) : glassShape.moveTo(x, y));
   const glassG = new THREE.ExtrudeGeometry(glassShape, { depth: 1.7, bevelEnabled: false }); glassG.translate(0, 0, -.85);
   const wheel = new THREE.CylinderGeometry(.34, .34, .24, 16); wheel.rotateX(Math.PI / 2);
-  const wheelsG = mergeG([[-1.45, .34, -.76], [-1.45, .34, .76], [1.38, .34, -.76], [1.38, .34, .76]].map(([x, y, z]) => wheel.clone().translate(x, y, z)));
+  // taper the cabin inward and round the nose and tail in plan
+  const shape = g => {
+    const P = g.attributes.position;
+    for (let k = 0; k < P.count; k++) {
+      const x = P.getX(k), y = P.getY(k); let z = P.getZ(k);
+      if (y > .86) z *= 1 - Math.min(1, (y - .86) / .5) * .2;
+      const ax = Math.abs(x); if (ax > 1.75) z *= 1 - Math.pow((ax - 1.75) / .55, 2) * .16;
+      if (y < .5) z *= 1 - (.5 - y) * .12;
+      P.setZ(k, z);
+    }
+    g.computeVertexNormals();
+  };
+  shape(bodyG); shape(glassG);
+  const trim = [new THREE.BoxGeometry(.16, .22, 1.62).translate(2.27, .44, 0), new THREE.BoxGeometry(.16, .22, 1.62).translate(-2.3, .46, 0),
+    new THREE.BoxGeometry(2.6, .1, .04).translate(-.05, .4, .83), new THREE.BoxGeometry(2.6, .1, .04).translate(-.05, .4, -.83),
+    new THREE.BoxGeometry(.03, .13, .62).translate(2.3, .62, 0)];
+  const wheelsG = mergeG([...[[-1.45, .34, -.74], [-1.45, .34, .74], [1.38, .34, -.74], [1.38, .34, .74]].map(([x, y, z]) => wheel.clone().translate(x, y, z)), ...trim]);
   const headG = mergeG([-.55, .55].map(z => new THREE.BoxGeometry(.05, .14, .32).translate(2.29, .66, z)));
   const tailG = mergeG([-.6, .6].map(z => new THREE.BoxGeometry(.05, .14, .3).translate(-2.33, .72, z)));
   const cars = [];
@@ -136,6 +167,19 @@ export function createLife(scene, world) {
     _e.set(rx, 0, rz); _q2.setFromEuler(_e); _p.set(px, py, pz);
     _l.compose(_p, _q2, _one); _m.multiplyMatrices(_r, _l); parts[name].setMatrixAt(i, _m);
   };
+  const hide = (name, i) => { _m.makeScale(0, 0, 0); parts[name].setMatrixAt(i, _m); };
+  // a limb hanging from (x, y, z) rotated by rx then rz: where its far end is, length L
+  const end = (x, y, z, rx, rz, L) => [x + L * Math.sin(rz), y - L * Math.cos(rz) * Math.cos(rx), z - L * Math.cos(rz) * Math.sin(rx)];
+  function leg(sd, i, x, a, knee) {
+    setPart('thigh' + sd, i, x, .93, 0, a);
+    const [kx, ky, kz] = end(x, .93, 0, a, 0, .4);
+    setPart('shin' + sd, i, kx, ky, kz, a + knee); setPart('shoe' + sd, i, kx, ky, kz, a + knee);
+  }
+  function arm(sd, i, x, a, rz, elbow) {
+    setPart('upper' + sd, i, x, 1.43, 0, a, rz);
+    const [ex, ey, ez] = end(x, 1.43, 0, a, rz, .28);
+    setPart('fore' + sd, i, ex, ey, ez, a + elbow, rz * .5); setPart('hand' + sd, i, ex, ey, ez, a + elbow, rz * .5);
+  }
   function loopPos(p) {
     const b = p.b, f = 1 - (p.dir > 0 ? .45 : .7);
     const x0 = b.x0 - b.sw * f, x1 = b.x1 + b.se * f, z0 = b.z0 - b.sn * f, z1 = b.z1 + b.ss * f;
@@ -184,14 +228,20 @@ export function createLife(scene, world) {
       const sw = moving ? Math.sin(p.phase) : 0, bob = moving ? Math.abs(Math.cos(p.phase)) * .035 : Math.sin(p.phase) * .004;
       _q.setFromAxisAngle(UP, p.yaw);
       _r.compose(_p.set(p.pos.x, p.pos.y + bob * sc, p.pos.z), _q, _s.set(sc * p.w, sc, sc * p.w));
-      const legA = sw * .5, armA = sw * .4;
-      setPart('legL', i, .09, .88, 0, legA); setPart('legR', i, -.09, .88, 0, -legA);
-      setPart('shoeL', i, .09, .88, 0, legA); setPart('shoeR', i, -.09, .88, 0, -legA);
-      setPart('armL', i, .215, 1.45, 0, -armA, .09); setPart('armR', i, -.215, 1.45, 0, armA, -.09);
-      setPart('pelvis', i, 0, .93, 0, 0); setPart('torso', i, 0, 1.24, 0, moving ? .05 : 0);
-      setPart('head', i, 0, 1.64, .01, 0); setPart('eyes', i, 0, 1.64, .01, 0); setPart('nose', i, 0, 1.64, .01, 0); setPart('hair', i, 0, 1.655, -.008, -.15);
-      if (rainy && p.umbrella) setPart('umb', i, .12, 2.02, .08, .08, -.06); else { _m.makeScale(0, 0, 0); parts.umb.setMatrixAt(i, _m); }
-      if (p.hasBag) setPart('bag', i, .27, 1.05, 0, -armA * .5); else { _m.makeScale(0, 0, 0); parts.bag.setMatrixAt(i, _m); }
+      const legA = sw * .48, armA = sw * .38, c = moving ? Math.cos(p.phase) : 0;
+      // knees bend while the leg swings forward; elbows stay a little bent
+      const kL = moving ? Math.max(0, -c) * .85 + .06 : .04, kR = moving ? Math.max(0, c) * .85 + .06 : .04;
+      leg('L', i, .09, legA, kL); leg('R', i, -.09, -legA, kR);
+      arm('L', i, .2, -armA, .08, moving ? -.3 - Math.max(0, armA) * .4 : -.12);
+      arm('R', i, -.2, armA, -.08, moving ? -.3 - Math.max(0, -armA) * .4 : -.12);
+      setPart('pelvis', i, 0, .95, 0, 0); setPart('torso', i, 0, 1.24, 0, moving ? .05 : 0);
+      setPart('neck', i, 0, 1.52, .005, 0);
+      setPart('head', i, 0, 1.635, .012, 0); setPart('nose', i, 0, 1.635, .012, 0);
+      if (p.longHair) { setPart('hairLong', i, 0, 1.65, -.006, -.12); hide('hair', i); } else { setPart('hair', i, 0, 1.65, -.006, -.15); hide('hairLong', i); }
+      if (p.coat) setPart('coat', i, 0, .84, 0, moving ? .03 : 0); else hide('coat', i);
+      if (p.skirt) setPart('skirt', i, 0, .78, 0, 0); else hide('skirt', i);
+      if (rainy && p.umbrella) setPart('umb', i, .12, 2.02, .08, .08, -.06); else hide('umb', i);
+      if (p.hasBag) setPart('bag', i, .27, 1.05, 0, -armA * .5); else hide('bag', i);
     }
     for (const k in parts) parts[k].instanceMatrix.needsUpdate = true;
 

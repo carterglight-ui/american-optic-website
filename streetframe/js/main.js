@@ -1,6 +1,6 @@
 // Streetframe: walk a city and shoot it through a simulated camera.
 import * as THREE from 'three';
-import { buildWorld, TIMES, BOUND } from './world.js';
+import { buildWorld, loadTextures, TIMES, BOUND } from './world.js';
 import { createLife } from './life.js';
 import { createDSLR, drawHud, LCD, BODY } from './dslr.js';
 import * as P from './post.js';
@@ -48,11 +48,17 @@ async function boot(saved) {
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
-  world = buildWorld(renderer);
+  $('loadMsg').textContent = 'Loading textures…';
+  const A = await loadTextures(f => $('loadMsg').textContent = `Loading textures… ${Math.round(f * 100)}%`);
+  $('loadMsg').textContent = 'Building the city…';
+  await nextFrame();
+  world = buildWorld(renderer, A, () => { }, { facadeSize: 1024 });
   $('loadMsg').textContent = 'Filling the streets…';
   await nextFrame();
   life = createLife(world.scene, world);
   world.setTime(tod); world.setWeather(weather);
+  $('loadMsg').textContent = 'Lighting the sky…';
+  await world.ready();
   setupRender();
   setupUI();
   loadPhotos();
@@ -62,6 +68,7 @@ async function boot(saved) {
   last = performance.now();
   requestAnimationFrame(loop);
   $('loadMsg').hidden = true; $('startBtn').hidden = false;
+  setTimeout(world.preloadSkies, 4000);
   window.streetframe = { cam, player, focus, setTime: t => { tod = t; world.setTime(t); placeName = ''; }, setWeather: w => { weather = w; world.setWeather(w); }, capture, photos, toggleSize };
   if (saved.started) { started = true; $('intro').hidden = true; }
 }
@@ -72,7 +79,9 @@ const eyeCam = new THREE.PerspectiveCamera(60, 1, .1, 900);
 const sCam = new THREE.PerspectiveCamera(40, 1.5, .1, 900);
 const oCam = new THREE.PerspectiveCamera(24, 1, .01, 5);
 const oScene = new THREE.Scene();
-let rtS, rtCD, rtLCD, rtE, rtE2, cocP, lensP, blurP, eyeP, accP, oKey, oFill;
+let rtS, rtCD, rtLCD, rtE, rtE2, cocP, lensP, blurP, eyeP, accP, oKey, oFill, rtM, meterP;
+// light meter: how many stops brighter the framed scene is than the time of day's nominal level
+let meter = 0, meterT = 0; const meterBuf = new Uint8Array(8 * 6 * 4);
 const RTH = { type: THREE.HalfFloatType };
 let quality = 1;
 const overlay = { base: new THREE.Vector3(), lcdPx: 300, cy: 0 };
@@ -84,6 +93,7 @@ function setupRender() {
   rtE = new THREE.WebGLRenderTarget(4, 4, RTH);
   rtE2 = new THREE.WebGLRenderTarget(4, 4, { ...RTH, depthBuffer: false });
   cocP = P.cocPass(); lensP = P.lensPass(); blurP = P.blurPass(); eyeP = P.eyePass(); accP = P.accumPass();
+  rtM = new THREE.WebGLRenderTarget(8, 6, { depthBuffer: false }); meterP = P.meterPass();
   dslr = createDSLR();
   oScene.add(dslr.root);
   dslr.screenMat.map = rtLCD.texture;
@@ -234,7 +244,7 @@ function setupInput() {
 function setFocal(f) { cam.focal = clamp(f, 11, 200); refreshChips(); }
 
 // ---------------------------------------------------------------- update
-let last = 0, simT = 0, walkPh = 0, lastYaw = 0, lastPitch = 0, hudKey = '', placeName = '';
+let last = 0, simT = 0, walkPh = 0, lastYaw = 0, lastPitch = 0, hudKey = '', chipKey = '', placeName = '';
 const sway = { x: 0, y: 0, ry: 0, rx: 0 };
 const fwd = new THREE.Vector3();
 
@@ -290,7 +300,9 @@ function update(dt) {
   sCam.fov = THREE.MathUtils.radToDeg(vfov(cam.focal)); sCam.updateProjectionMatrix(); sCam.updateMatrixWorld();
 
   // exposure + focus
-  ex = S.solve(cam, world.ev);
+  meter += (meterT - meter) * Math.min(1, dt * 2.5);
+  ex = S.solve(cam, world.ev + meter);
+  ex.mul = Math.pow(2, ex.offset - meter);
   world.rainLen = clamp(9.5 * ex.sh, .16, 3);
   if (cam.focus === 'AF') {
     focus.timer -= dt;
@@ -324,6 +336,8 @@ function updateHud() {
   };
   const key = JSON.stringify(info);
   if (key !== hudKey) { hudKey = key; drawHud(dslr.hud, info); }
+  const exKey = info.sh + info.ap + info.iso;
+  if (exKey !== chipKey) { chipKey = exKey; refreshChips(); }
   const pn = world.place(player.x, player.z);
   if (pn !== placeName) { placeName = pn; $('place').textContent = pn + ' · ' + TIMES[tod].label + (weather === 'clear' ? '' : weather === 'rain' ? ', rain' : ', overcast'); }
 }
@@ -338,6 +352,19 @@ function render() {
   cocP.uniforms.tColor.value = rtS.texture; cocP.uniforms.tDepth.value = rtS.depthTexture;
   cocP.uniforms.uNear.value = sCam.near; cocP.uniforms.uFar.value = sCam.far;
   cocP.render(renderer, rtCD);
+  if (frames % 8 === 0 && !busy) {
+    // centre-weighted average, like a camera's evaluative meter
+    meterP.uniforms.tCD.value = rtCD.texture; meterP.render(renderer, rtM);
+    renderer.readRenderTargetPixels(rtM, 0, 0, 8, 6, meterBuf);
+    let a = 0, w = 0;
+    for (let y = 0; y < 6; y++) for (let x = 0; x < 8; x++) {
+      const k = Math.exp(-((x - 3.5) ** 2) / 9 - ((y - 2.5) ** 2) / 5);
+      a += (meterBuf[(y * 8 + x) * 4] / 255 * 24 - 17) * k; w += k;
+    }
+    // low light: meters are biased darker so night stays night
+    const bias = { night: -2.3, blue: -1, golden: -.2 }[tod] || 0;
+    meterT = clamp((a / w + Math.log2(TIMES[tod].base / .2) - bias) * .9, -3.5, 3.5);
+  }
   lensP.uniforms.tCD.value = rtCD.texture; setLens(lensP, rtCD.width, rtCD.height, true);
   lensP.uniforms.uDim.value = busy ? 0 : 1;
   if (review <= 0) lensP.render(renderer, rtLCD);

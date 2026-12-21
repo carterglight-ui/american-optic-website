@@ -104,32 +104,56 @@ export function radial() {
 
 // ---------- facades: 512px tile = 4 bays (12m) x 4 floors (12.8m)
 export const STYLES = [
-  { wall: '#8b4a38', brick: true, frame: '#e6e0d4', glass: ['#3b4a58', '#18202a'], wx: [.24, .76], wy: [.16, .72], lit: .3 },
-  { wall: '#d4c4a3', frame: '#4f4135', glass: ['#3d4a55', '#1b232c'], wx: [.26, .74], wy: [.18, .72], shutters: '#3e5a4a', lit: .3 },
-  { wall: '#a9a6a0', frame: '#34383c', glass: ['#465868', '#141c24'], wx: [.03, .97], wy: [.24, .7], lit: .35 },
-  { wall: '#22303b', frame: '#6b757d', glass: ['#6d8aa3', '#22384b'], curtain: true, metal: .55, lit: .4 },
-  { wall: '#cbc2b2', tiles: true, frame: '#8e959a', glass: ['#3b4753', '#1a222b'], wx: [.14, .86], wy: [.2, .7], grille: true, lit: .45 },
-  { wall: '#3d4046', frame: '#9a958c', glass: ['#40505e', '#151c23'], wx: [.3, .7], wy: [.1, .82], lit: .35 },
-  { wall: '#b9cfc2', frame: '#f1eee6', glass: ['#3a4854', '#18212a'], wx: [.24, .76], wy: [.18, .7], sill: true, lit: .3 },
-  { wall: '#c98f6e', frame: '#efe6d8', glass: ['#38444f', '#161e27'], wx: [.22, .78], wy: [.16, .72], lit: .3 },
+  { wall: '#8b4a38', brick: true, tex: 'brick', m: 1.44, frame: '#e6e0d4', glass: ['#3b4a58', '#18202a'], wx: [.24, .76], wy: [.16, .72], lit: .3 },
+  { wall: '#d4c4a3', tex: 'stucco', m: 2.23, frame: '#4f4135', glass: ['#3d4a55', '#1b232c'], wx: [.26, .74], wy: [.18, .72], shutters: '#3e5a4a', lit: .3 },
+  { wall: '#a9a6a0', tex: 'concrete', m: 2.71, frame: '#34383c', glass: ['#465868', '#141c24'], wx: [.03, .97], wy: [.24, .7], lit: .35 },
+  { wall: '#22303b', tex: 'concrete', m: 2.71, frame: '#6b757d', glass: ['#6d8aa3', '#22384b'], curtain: true, metal: .55, lit: .4 },
+  { wall: '#cbc2b2', tiles: true, tex: 'ftile', m: 2, frame: '#8e959a', glass: ['#3b4753', '#1a222b'], wx: [.14, .86], wy: [.2, .7], grille: true, lit: .45 },
+  { wall: '#3d4046', tex: 'concrete', m: 2.71, frame: '#9a958c', glass: ['#40505e', '#151c23'], wx: [.3, .7], wy: [.1, .82], lit: .35 },
+  { wall: '#b9cfc2', tex: 'plaster', m: 2, frame: '#f1eee6', glass: ['#3a4854', '#18212a'], wx: [.24, .76], wy: [.18, .72], sill: true, lit: .3 },
+  { wall: '#c98f6e', tex: 'stucco', m: 2.23, frame: '#efe6d8', glass: ['#38444f', '#161e27'], wx: [.22, .78], wy: [.16, .72], lit: .3 },
 ];
+// Fill the whole (512 unit) canvas with a tiled photo texture, `size` units per tile.
+function tile(x, img, size, op = 'source-over', alpha = 1) {
+  const p = x.createPattern(img, 'repeat'), sc = size / img.width;
+  p.setTransform(new DOMMatrix([sc, 0, 0, sc, 0, 0]));
+  x.save(); x.globalCompositeOperation = op; x.globalAlpha = alpha; x.fillStyle = p; x.fillRect(0, 0, 512, 512); x.restore();
+}
+const FLAT = 'rgb(128,128,255)';
+// window opening in the normal map: flat frame, then reveals that read as depth
+function nWin(n, x0, y0, w, h) {
+  if (!n) return;
+  n.fillStyle = FLAT; n.fillRect(x0 - 4, y0 - 4, w + 8, h + 8);
+  const d = 3.5;
+  n.fillStyle = 'rgb(128,52,205)'; n.fillRect(x0, y0, w, d);           // head, faces down
+  n.fillStyle = 'rgb(128,204,205)'; n.fillRect(x0, y0 + h - d, w, d);  // sill, faces up
+  n.fillStyle = 'rgb(204,128,205)'; n.fillRect(x0, y0, d, h);          // left jamb, faces right
+  n.fillStyle = 'rgb(52,128,205)'; n.fillRect(x0 + w - d, y0, d, h);   // right jamb, faces left
+}
 
-export function facade(st) {
-  const S = 512, B = 128;
-  const c = cv(S, S), x = c.getContext('2d');
-  const e = cv(S, S), ex = e.getContext('2d');
-  const m = cv(S, S), mx = m.getContext('2d');
+export function facade(st, A = {}, size = 512) {
+  // everything below is drawn in 512 units and scaled to the real canvas size
+  const S = 512, B = 128, k = size / S;
+  const mk = (sz, sc) => { const c = cv(sz, sz), x = c.getContext('2d'); x.setTransform(sc, 0, 0, sc, 0, 0); return [c, x]; };
+  const [c, x] = mk(size, k), [e, ex] = mk(size / 2, k / 2), [m, mx] = mk(size / 2, k / 2);
+  const photo = st.tex && (A[st.tex + '_d'] || A[st.tex + '_g']);
+  const nimg = st.tex && A[st.tex + '_n'];
+  const [nc, nx] = nimg ? mk(size, k) : [null, null];
+  const u = S / 12;  // canvas units per metre
   x.fillStyle = st.wall; x.fillRect(0, 0, S, S);
   ex.fillStyle = '#000'; ex.fillRect(0, 0, S, S);
   mx.fillStyle = 'rgb(0,235,0)'; mx.fillRect(0, 0, S, S);
-  if (st.brick) {
+  if (nx) { nx.fillStyle = FLAT; nx.fillRect(0, 0, S, S); tile(nx, nimg, st.m * u); }
+  if (photo && A[st.tex + '_d']) { tile(x, photo, st.m * u); x.save(); x.globalCompositeOperation = 'color'; x.globalAlpha = .25; x.fillStyle = st.wall; x.fillRect(0, 0, S, S); x.restore(); }
+  else if (photo) tile(x, photo, st.m * u, 'overlay', .9);
+  if (st.brick && !photo) {
     for (let r = 0; r < S / 8; r++) for (let i = -1; i < S / 24 + 1; i++) {
       const k = rr(-18, 14), off = r % 2 ? 12 : 0;
       x.fillStyle = `rgba(${130 + k},${68 + k * .6},${50 + k * .5},1)`;
       x.fillRect(i * 24 + off + 1, r * 8 + 1, 22, 6);
     }
   }
-  if (st.tiles) {
+  if (st.tiles && !photo) {
     x.strokeStyle = 'rgba(255,255,255,.35)'; x.lineWidth = 1;
     for (let i = 0; i < S; i += 8) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i, S); x.moveTo(0, i); x.lineTo(S, i); x.stroke(); }
   }
@@ -140,7 +164,8 @@ export function facade(st) {
       const g = x.createLinearGradient(0, y0, 0, y0 + B);
       g.addColorStop(0, st.glass[0]); g.addColorStop(1, st.glass[1]);
       x.fillStyle = g; x.fillRect(x0, y0, B, B * .78);
-      x.fillStyle = st.wall; x.fillRect(x0, y0 + B * .78, B, B * .22);
+      if (nx) { nx.fillStyle = FLAT; nx.fillRect(x0, y0, B, B * .78); nx.fillStyle = 'rgb(128,60,215)'; nx.fillRect(x0, y0 + B * .78 - 2, B, 2.5); }
+      if (!photo) { x.fillStyle = st.wall; x.fillRect(x0, y0 + B * .78, B, B * .22); }
       mx.fillStyle = `rgb(0,22,${Math.round(st.metal * 255)})`; mx.fillRect(x0, y0, B, B * .78);
       if (R() < st.lit) { litWindow(ex, x0 + 2, y0 + 2, B - 4, B * .78 - 4); }
       x.fillStyle = st.frame; x.fillRect(x0, y0, 3, B); x.fillRect(x0 + B / 2 - 1, y0, 2, B * .78); x.fillRect(x0, y0 + B * .78, B, 3);
@@ -156,6 +181,8 @@ export function facade(st) {
       x.fillStyle = sg; x.fillRect(x0 + 4, y1, w - 8, 40);
       if (st.shutters) { x.fillStyle = st.shutters; x.fillRect(x0 - 16, y0, 14, h); x.fillRect(x1 + 2, y0, 14, h); }
       x.fillStyle = st.frame; x.fillRect(x0 - 4, y0 - 4, w + 8, h + 8);
+      nWin(nx, x0, y0, w, h);
+      if (st.sill && nx) { nx.fillStyle = 'rgb(128,210,190)'; nx.fillRect(x0 - 8, y1 + 4, w + 16, 2); nx.fillStyle = 'rgb(128,60,200)'; nx.fillRect(x0 - 8, y1 + 9, w + 16, 1.5); }
       const g = x.createLinearGradient(0, y0, 0, y1);
       g.addColorStop(0, st.glass[0]); g.addColorStop(1, st.glass[1]);
       x.fillStyle = g; x.fillRect(x0, y0, w, h);
@@ -176,9 +203,10 @@ export function facade(st) {
       if (lit) litWindow(ex, x0, y0, w, h);
     }
   }
-  grain(x, S, S, 14);
+  if (!photo) grain(x, S, S, 14);
   const map = tex(c), em = tex(e), rm = tex(m, { srgb: false });
-  return { map, em, rm };
+  const nm = nc ? tex(nc, { srgb: false }) : null;
+  return { map, em, rm, nm };
 }
 function litWindow(x, x0, y0, w, h) {
   const col = pick(['#ffd49a', '#ffe2b8', '#ffc77e', '#fff1dc', '#d8e6ff', '#ffdcae']);
@@ -371,4 +399,36 @@ export function waterNormal() {
   }
   x.putImageData(id, 0, 0);
   return tex(c, { srgb: false });
+}
+
+// 2x2 atlas of leafy twig clusters with alpha, for tree canopies
+export function leaves() {
+  const S = 512, c = cv(S, S), x = c.getContext('2d');
+  const G = [[64, 98, 40], [78, 112, 46], [90, 124, 52], [56, 88, 36], [102, 130, 58]];
+  for (let q = 0; q < 4; q++) {
+    const ox = (q % 2) * 256, oy = Math.floor(q / 2) * 256, cx = ox + 128, cy = oy + 128;
+    x.save(); x.beginPath(); x.rect(ox, oy, 256, 256); x.clip();
+    // twigs
+    x.strokeStyle = 'rgba(70,52,36,1)'; x.lineCap = 'round';
+    for (let t = 0; t < 7; t++) {
+      const a = R() * 6.28, l = rr(50, 110);
+      x.lineWidth = rr(1.5, 3); x.beginPath(); x.moveTo(cx, cy); x.quadraticCurveTo(cx + Math.cos(a + .4) * l * .5, cy + Math.sin(a + .4) * l * .5, cx + Math.cos(a) * l, cy + Math.sin(a) * l); x.stroke();
+    }
+    for (let i = 0; i < 150; i++) {
+      // denser toward the middle, ragged at the edge
+      const a = R() * 6.28, r = Math.pow(R(), .62) * 112;
+      const lx = cx + Math.cos(a) * r, ly = cy + Math.sin(a) * r;
+      const g = pick(G), v = rr(.72, 1.25), w = rr(6, 10), h = rr(13, 21);
+      x.save(); x.translate(lx, ly); x.rotate(a + rr(-1.1, 1.1) + Math.PI / 2);
+      x.fillStyle = `rgb(${g[0] * v | 0},${g[1] * v | 0},${g[2] * v | 0})`;
+      x.beginPath(); x.moveTo(0, -h / 2); x.quadraticCurveTo(w, 0, 0, h / 2); x.quadraticCurveTo(-w, 0, 0, -h / 2); x.fill();
+      x.strokeStyle = `rgba(${g[0] * v * 1.35 | 0},${g[1] * v * 1.3 | 0},${g[2] * v * 1.2 | 0},.55)`; x.lineWidth = .8;
+      x.beginPath(); x.moveTo(0, -h / 2 + 2); x.lineTo(0, h / 2 - 2); x.stroke();
+      x.restore();
+    }
+    x.restore();
+  }
+  const t = tex(c, { rep: false });
+  t.premultiplyAlpha = false;
+  return t;
 }

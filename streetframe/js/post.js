@@ -111,3 +111,16 @@ uniform sampler2D tSrc; uniform float uW; varying vec2 vUv;
 void main(){ gl_FragColor = vec4(texture2D(tSrc, vUv).rgb*uW, 1.); }`,
   { tSrc: { value: null }, uW: { value: 1 } },
   { blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, transparent: true });
+
+// light meter: log-average luminance of the sensor image in an 8x6 grid
+export const meterPass = () => new Pass(`
+uniform sampler2D tCD; varying vec2 vUv;
+void main(){
+  vec2 cells = vec2(8., 6.), o = floor(vUv * cells) / cells;
+  float acc = 0.;
+  for (int j = 0; j < 4; j++) for (int i = 0; i < 4; i++) {
+    vec3 c = texture2D(tCD, o + (vec2(float(i), float(j)) + .5) / (4. * cells)).rgb;
+    acc += log2(max(dot(c, vec3(.2126, .7152, .0722)), 1e-5));
+  }
+  gl_FragColor = vec4(clamp((acc / 16. + 17.) / 24., 0., 1.), 0., 0., 1.);
+}`, { tCD: { value: null } });
