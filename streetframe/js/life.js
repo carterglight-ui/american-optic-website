@@ -1,7 +1,7 @@
 // Pedestrians and traffic, drawn with instancing.
 import * as THREE from 'three';
-import { rng } from './textures.js';
-import { XS, ZS, LIM, dims } from './world.js';
+import { rng } from './textures.js?v=20261221b';
+import { XS, ZS, LIM, dims } from './world.js?v=20261221b';
 
 const R = rng(99);
 const rr = (a, b) => a + (b - a) * R();

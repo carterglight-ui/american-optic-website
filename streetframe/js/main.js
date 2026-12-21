@@ -1,10 +1,10 @@
 // Streetframe: walk a city and shoot it through a simulated camera.
 import * as THREE from 'three';
-import { buildWorld, loadTextures, TIMES, BOUND } from './world.js';
-import { createLife } from './life.js';
-import { createDSLR, drawHud, LCD, BODY } from './dslr.js';
-import * as P from './post.js';
-import * as S from './settings.js';
+import { buildWorld, loadTextures, TIMES, BOUND } from './world.js?v=20261221b';
+import { createLife } from './life.js?v=20261221b';
+import { createDSLR, drawHud, LCD, BODY } from './dslr.js?v=20261221b';
+import * as P from './post.js?v=20261221b';
+import * as S from './settings.js?v=20261221b';
 
 const $ = id => document.getElementById(id);
 const nextFrame = () => new Promise(r => requestAnimationFrame(() => r()));
@@ -50,6 +50,8 @@ async function boot(saved) {
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
   $('loadMsg').textContent = 'Loading textures…';
   const A = await loadTextures(f => $('loadMsg').textContent = `Loading textures… ${Math.round(f * 100)}%`);
+  const missing = Object.values(A).filter(v => !v).length;
+  $('build').textContent = 'Version 2: photo streets, real skies, new trees and people' + (missing ? ` · ${missing} photo textures could not load, so some surfaces are drawn instead` : '');
   $('loadMsg').textContent = 'Building the city…';
   await nextFrame();
   world = buildWorld(renderer, A, () => { }, { facadeSize: 1024 });
@@ -59,6 +61,7 @@ async function boot(saved) {
   world.setTime(tod); world.setWeather(weather);
   $('loadMsg').textContent = 'Lighting the sky…';
   await world.ready();
+  if (world.skyFailed) $('build').textContent += ' · the sky photo could not load, so a drawn sky is used';
   setupRender();
   setupUI();
   loadPhotos();

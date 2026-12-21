@@ -1,7 +1,7 @@
 // The city: streets, blocks, buildings, props, sky and light.
 import * as THREE from 'three';
-import { Geo, M4, rayBox } from './geo.js';
-import * as T from './textures.js';
+import { Geo, M4, rayBox } from './geo.js?v=20261221b';
+import * as T from './textures.js?v=20261221b';
 
 export const HX = -112;
 export const XS = [-90, -30, 30, 90], ZS = [-90, -30, 30, 90], LIM = 150, BOUND = 136;
@@ -706,7 +706,7 @@ export function buildWorld(renderer, A = {}, onProgress = () => { }, opt = {}) {
     const tint = grey ? GREY[time][1] : null;
     const key = id + '|' + time;
     let s, sunE = 0, el = p.el, col = [1, 1, 1], E = E_T[time];
-    if (!img) { procedural(); return; }
+    if (!img) { world.skyFailed = true; procedural(); return; }
     if (grey) { E *= GREY[time][0] * (wet ? .72 : 1); s = E / M.Esky; }
     else if (M.sun) { el = M.sun.el; s = E / (M.Esky + M.sun.E * Math.sin(el * D2R)); sunE = s * M.sun.E; col = M.sun.color; }
     else s = E / M.Esky;
