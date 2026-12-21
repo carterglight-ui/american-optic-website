@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Streetframe</title>
+<meta name="claude:search" content="Streetframe is a first-person street photography game played in the browser. You walk a 3D city at golden hour, blue hour or night holding a camera, and frame shots on its live rear screen while the street behind it stays out of focus. Set shutter speed, aperture, ISO, white balance and a zoom from 11 to 200mm, then shoot, review and save your photos. A camera simulator in the style of a walking sim.">
+<meta name="theme-color" content="#0b0b0c">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@400;500;600;700&display=swap">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script>
+<style>
+:root{color-scheme:dark;--ink:#f4f1ea;--dim:rgba(244,241,234,.66);--glass:rgba(14,14,16,.62);--line:rgba(255,255,255,.14);--amber:#ffd166;--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;background:#0b0b0c;color:var(--ink);font:16px/1.45 "Barlow Semi Condensed",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+#gl{position:fixed;inset:0;width:100vw;height:100dvh;display:block}
+#touch{position:fixed;inset:0;touch-action:none}
+#ui{position:fixed;inset:0;pointer-events:none}
+#ui>*{pointer-events:auto}
+.round{width:48px;height:48px;border-radius:50%;background:var(--glass);border:1px solid var(--line);display:grid;place-items:center;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+#menuBtn{position:absolute;left:calc(12px + var(--sl));top:calc(12px + var(--st))}
+#sizeBtn{position:absolute;left:calc(12px + var(--sl));top:calc(68px + var(--st))}
+#sizeBtn[aria-pressed=true]{background:var(--ink);color:#111}
+#assign{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:6px 18px}
+#assign li{display:flex;gap:10px;align-items:flex-start;font-size:16px;color:var(--dim);padding:4px 0}
+#assign li b{color:var(--ink);font-weight:600}
+#assign .tick{flex:none;width:22px;height:22px;border-radius:6px;border:1.5px solid var(--line);display:grid;place-items:center;color:#111;font-weight:700;font-size:15px}
+#assign li.done .tick{background:var(--amber);border-color:var(--amber)}
+.note{color:var(--dim);font-size:15px;margin:6px 0 0}
+#place{position:absolute;left:calc(70px + var(--sl));top:calc(18px + var(--st));max-width:calc(100vw - 160px) !important;pointer-events:none;padding:6px 14px;border-radius:99px;background:var(--glass);border:1px solid var(--line);font-size:15px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#galBtn{position:absolute;right:calc(12px + var(--sr));top:calc(12px + var(--st));width:62px;height:48px;border-radius:10px;background:var(--glass);border:1px solid var(--line);overflow:hidden;display:grid;place-items:center}
+#galBtn img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.9}
+#galCount{position:relative;font-weight:700;font-size:16px;text-shadow:0 1px 3px #000}
+#zoom{position:absolute;right:calc(10px + var(--sr));top:calc(76px + var(--st));bottom:calc(190px + var(--sb));width:58px;touch-action:none;display:flex;flex-direction:column;align-items:center}
+#zoomTicks{position:relative;flex:1;width:100%;border-radius:14px;background:repeating-linear-gradient(0deg,rgba(255,255,255,.12) 0 2px,transparent 2px 7px),var(--glass);border:1px solid var(--line)}
+#zoomTicks span{position:absolute;right:6px;transform:translateY(50%);font-size:13px;color:var(--dim);font-variant-numeric:tabular-nums}
+#zoomBar{position:absolute;left:0;right:0;height:3px;background:var(--amber);transform:translateY(50%);box-shadow:0 0 8px rgba(255,209,102,.6)}
+#zoomVal{margin-top:6px;font-weight:700;font-size:16px;text-shadow:0 1px 3px #000}
+#shutter{position:absolute;right:calc(14px + var(--sr));bottom:calc(84px + var(--sb));width:76px;height:76px;border-radius:50%;border:4px solid rgba(255,255,255,.9);background:radial-gradient(circle at 50% 40%,#fff,#d9d6cf);box-shadow:0 4px 18px rgba(0,0,0,.5),inset 0 0 0 4px rgba(0,0,0,.65);touch-action:none;transition:transform .06s}
+#shutter.press{transform:scale(.9)}
+#chips{position:absolute;left:calc(8px + var(--sl));right:calc(8px + var(--sr));bottom:calc(8px + var(--sb));display:flex;gap:6px;justify-content:safe center;overflow-x:auto;scrollbar-width:none;padding:2px}
+#chips::-webkit-scrollbar,#dialTrack::-webkit-scrollbar{display:none}
+.chip{flex:none;min-width:70px;height:56px;padding:4px 10px;border-radius:12px;background:var(--glass);border:1px solid var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.chip small{font-size:13px;color:var(--dim);line-height:1.1}
+.chip b{font-size:18px;font-weight:700;line-height:1.15;white-space:nowrap;font-variant-numeric:tabular-nums}
+.chip.auto b{color:var(--amber)}
+.chip.on{background:rgba(255,255,255,.92);color:#111;border-color:#fff}
+.chip.on small{color:#444}.chip.on.auto b{color:#8a5a00}
+#dial{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(72px + var(--sb));width:min(640px,calc(100vw - 120px - var(--sl) - var(--sr)));border-radius:14px;background:rgba(10,10,12,.78);border:1px solid var(--line);overflow:hidden;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+#dialNote{font-size:13px;color:var(--dim);text-align:center;padding:5px 10px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#dialTrack{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px calc(50% - 32px) 8px;scrollbar-width:none}
+.dv{flex:none;width:64px;height:44px;scroll-snap-align:center;font-size:17px;font-weight:600;color:var(--dim);white-space:nowrap;font-variant-numeric:tabular-nums}
+.dv.sel{color:#fff;font-size:20px}
+#dialMark{position:absolute;left:50%;bottom:4px;width:30px;height:3px;margin-left:-15px;border-radius:2px;background:var(--amber)}
+#dial.locked #dialTrack{opacity:.35;pointer-events:none}
+#joy{position:fixed;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;border:2px solid rgba(255,255,255,.35);background:rgba(0,0,0,.18);pointer-events:none}
+#knob{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px;border-radius:50%;background:rgba(255,255,255,.55)}
+#toast{position:absolute;left:50%;top:calc(58px + var(--st));transform:translate(-50%,-8px);opacity:0;transition:.25s;pointer-events:none;padding:7px 14px;border-radius:10px;background:rgba(10,10,12,.8);font-size:15px;white-space:nowrap}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+.sheet{position:fixed;inset:0;background:rgba(8,8,10,.86);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);overflow-y:auto;padding:calc(16px + var(--st)) calc(18px + var(--sr)) calc(24px + var(--sb)) calc(18px + var(--sl))}
+.sheet header{display:flex;align-items:center;justify-content:space-between;gap:12px;max-width:960px;margin:0 auto 14px}
+.sheet h2{font-size:30px;line-height:1.05;margin:0;font-weight:700}
+.sheet h3{font-size:15px;font-weight:600;color:var(--dim);margin:22px 0 8px}
+.wrap{max-width:960px;margin:0 auto}
+.opts{display:flex;flex-wrap:wrap;gap:8px}
+.opt{min-height:44px;padding:8px 16px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.06);font-size:17px;font-weight:600}
+.opt.sel{background:var(--ink);color:#111}
+label.tog{display:flex;align-items:center;gap:12px;min-height:44px;font-size:17px}
+label.tog input{width:22px;height:22px;accent-color:#ffd166}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}
+.ph{aspect-ratio:3/2;border-radius:6px;overflow:hidden;background:#222}
+.ph img{width:100%;height:100%;object-fit:cover;display:block}
+.empty{color:var(--dim);font-size:17px}
+#viewer{position:fixed;inset:0;background:#050505;display:flex;flex-direction:column;padding:var(--st) var(--sr) var(--sb) var(--sl)}
+#viewer .img{flex:1;position:relative;min-height:0}
+#vImg{position:absolute;inset:8px;width:calc(100% - 16px);height:calc(100% - 16px);object-fit:contain;-webkit-touch-callout:default;-webkit-user-select:auto;user-select:auto}
+#viewer .bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:8px 14px 12px}
+#viewer .meta{flex:1 1 260px}
+#vMeta{font-size:18px;font-weight:700}#vWhere,#vMsg{font-size:15px;color:var(--dim)}#vMsg{color:var(--amber)}
+.btns{display:flex;gap:8px}
+#confirm{position:fixed;inset:0;display:grid;place-items:center;background:rgba(0,0,0,.6)}
+#confirm div{background:#1a1a1c;border:1px solid var(--line);border-radius:14px;padding:18px;max-width:320px}
+#confirm p{margin:0 0 14px;font-size:17px}
+#intro{position:fixed;inset:0;display:grid;place-items:center;padding:calc(20px + var(--st)) calc(20px + var(--sr)) calc(20px + var(--sb)) calc(20px + var(--sl));background:radial-gradient(ellipse at 50% 60%,rgba(10,8,6,.35),rgba(10,8,6,.88));overflow-y:auto}
+#intro .card{max-width:560px}
+#intro h1{font-size:clamp(40px,8vw,64px);line-height:1;margin:0 0 10px;font-weight:700;letter-spacing:-.01em}
+#intro h1 span{color:var(--amber)}
+#intro p{font-size:17px;margin:0 0 12px;color:rgba(244,241,234,.88);max-width:60ch}
+#intro .go{margin-top:8px;min-height:52px;padding:10px 26px;border-radius:12px;background:var(--amber);color:#1a1205;font-size:20px;font-weight:700}
+#loadMsg{color:var(--amber);font-size:17px;font-weight:600}
+@media (max-height:460px){.chip{height:48px;min-width:62px}.chip b{font-size:16px}#shutter{width:66px;height:66px;bottom:calc(66px + var(--sb))}#dial{bottom:calc(62px + var(--sb))}#zoom{bottom:calc(150px + var(--sb));top:calc(70px + var(--st))}.dv{height:38px}}
+@media (orientation:portrait){#zoom{top:auto;bottom:calc(170px + var(--sb));height:min(26vh,230px)}#shutter{bottom:calc(84px + var(--sb))}#dial{width:calc(100vw - 24px)}}
+@media (max-height:460px){#intro h1{font-size:40px}#intro p{font-size:15px;margin-bottom:8px}}
+@media (prefers-reduced-motion:reduce){#toast,#shutter{transition:none}}
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="touch"></div>
+<div id="joy" hidden><div id="knob"></div></div>
+<div id="ui">
+  <button id="menuBtn" class="round" aria-label="Menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  <button id="sizeBtn" class="round" aria-label="Bigger camera screen" aria-pressed="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+  <div id="place">Lantern Lane</div>
+  <button id="galBtn" aria-label="Photos"><img id="galThumb" alt="" hidden><span id="galCount">0</span></button>
+  <div id="zoom" aria-label="Zoom"><div id="zoomTicks"><div id="zoomBar"></div></div><div id="zoomVal">35mm</div></div>
+  <button id="shutter" aria-label="Take photo"></button>
+  <div id="dial" hidden><div id="dialNote"></div><div id="dialTrack"></div><div id="dialMark"></div></div>
+  <div id="chips"></div>
+  <div id="toast" role="status"></div>
+</div>
+
+<div id="menu" class="sheet" hidden>
+  <header><h2>Streetframe</h2><button class="opt" data-close>Close</button></header>
+  <div class="wrap">
+    <h3>Time of day</h3><div class="opts" id="times"></div>
+    <h3>Weather</h3><div class="opts" id="weathers"><button class="opt" data-w="clear">Clear</button><button class="opt" data-w="overcast">Overcast</button><button class="opt" data-w="rain">Rain</button></div>
+    <h3>Go to</h3><div class="opts" id="places"></div>
+    <h3>Assignments · <span id="assignCount"></span></h3><ul id="assign"></ul>
+    <h3>Camera</h3>
+    <label class="tog"><input type="checkbox" id="optIbis" checked> Image stabilization (steadier slow shutter shots)</label>
+    <label class="tog"><input type="checkbox" id="optGrid"> Rule-of-thirds grid on the screen</label>
+    <div class="opts" style="margin-top:8px"><button class="opt" id="optTilt">Aim by tilting your phone</button></div>
+    <p id="tiltNote" class="note"></p>
+    <div class="opts" style="margin-top:8px"><button class="opt" id="optReset">Reset camera settings</button><button class="opt" id="helpBtn">How to play</button></div>
+  </div>
+</div>
+
+<div id="gallery" class="sheet" hidden>
+  <header><h2 id="galTitle">Photos</h2><button class="opt" data-close>Back to the street</button></header>
+  <div class="wrap"><div id="grid"></div></div>
+</div>
+
+<div id="viewer" hidden>
+  <div class="img"><img id="vImg" alt="Your photo"></div>
+  <div class="bar">
+    <div class="meta"><div id="vMeta"></div><div id="vWhere"></div><div id="vMsg"></div></div>
+    <div class="btns">
+      <button class="opt" id="vPrev" aria-label="Previous photo">‹</button>
+      <button class="opt" id="vNext" aria-label="Next photo">›</button>
+      <button class="opt" id="vSave">Save</button>
+      <button class="opt" id="vDel">Delete</button>
+      <button class="opt" id="vClose">Close</button>
+    </div>
+  </div>
+</div>
+<div id="confirm" hidden><div><p>Delete this photo?</p><div class="btns"><button class="opt" id="cYes">Delete</button><button class="opt" id="cNo">Keep</button></div></div></div>
+
+<div id="intro">
+  <div class="card">
+    <h1>Street<span>frame</span></h1>
+    <p>Walk the city with a camera in your hands. Your eyes are on the camera, so the street around it stays soft; the screen on the back is your window. Find the light, wait for people to walk into the frame, and shoot.</p>
+    <p>The lens runs from 11mm to 200mm. Shutter, aperture and ISO behave like the real thing: wide apertures blur the background, slow shutters smear walkers, high ISO adds grain. Start in A mode and let the camera help.</p>
+    <p id="ctrlHint"></p>
+    <div id="loadMsg">Loading…</div>
+    <button class="go" id="startBtn" hidden>Start walking</button>
+  </div>
+</div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
