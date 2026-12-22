@@ -1,7 +1,7 @@
 // Pedestrians and traffic, drawn with instancing.
 import * as THREE from 'three';
-import { rng } from './textures.js?v=20261221b';
-import { XS, ZS, LIM, dims } from './world.js?v=20261221b';
+import { rng } from './textures.js?v=20261222a';
+import { XS, ZS, LIM, dims, LOW } from './world.js?v=20261222a';
 
 const R = rng(99);
 const rr = (a, b) => a + (b - a) * R();
@@ -15,25 +15,106 @@ const TOP = [0xf2f0ea, 0x1d1e22, 0x2c3e64, 0xa3322b, 0xd8a232, 0x56683e, 0x5b7fa
 const PANTS = [0x23252b, 0x2f4a6e, 0x3a5578, 0xb8a88a, 0x55575c, 0x1a1a1c, 0x6b5b4a, 0xd9d2c4];
 const SHOE = [0x18181a, 0xeeeeea, 0x5a3a24, 0x2a2a2e];
 
-// body parts: geometry, pivot, colour slot
+// A smooth body part lofted through cross-sections stacked along y.
+// Each ring: [y, half-width (x), half-depth (z), forward shift, sideways shift, squareness].
+// A ring with zero width closes the shape. a0/a1 limit the sweep to part of the way round.
+function loft(rings0, seg = 18, a0 = 0, a1 = Math.PI * 2) {
+  seg = Math.round(seg * (LOW ? .8 : 1.15));
+  const rings = smooth(rings0);
+  const full = a1 - a0 > 6.28, n = full ? seg : seg + 1;
+  const pos = [], idx = [], rowAt = [];
+  const sp = (v, e) => Math.sign(v) * Math.pow(Math.abs(v), e);
+  for (const [y, rx, rz, zo = 0, xo = 0, sq = 2] of rings) {
+    rowAt.push(pos.length / 3);
+    if (rx === 0) { pos.push(xo, y, zo); continue; }
+    for (let k = 0; k < n; k++) {
+      const t = a0 + (a1 - a0) * k / (full ? seg : seg);
+      pos.push(xo + rx * sp(Math.sin(t), 2 / sq), y, zo + rz * sp(Math.cos(t), 2 / sq));
+    }
+  }
+  const pole = r => rings[r][1] === 0;
+  for (let r = 0; r < rings.length - 1; r++) {
+    const A = rowAt[r], B = rowAt[r + 1], up = rings[r + 1][0] > rings[r][0];
+    const q = (i0, i1, i2) => up ? idx.push(i0, i1, i2) : idx.push(i0, i2, i1);
+    const m = full ? n : n - 1;
+    for (let k = 0; k < m; k++) {
+      const k1 = (k + 1) % n;
+      if (pole(r)) q(A, B + k1, B + k);
+      else if (pole(r + 1)) q(A + k, A + k1, B);
+      else { q(A + k, A + k1, B + k); q(A + k1, B + k1, B + k); }
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx); g.computeVertexNormals();
+  return g;
+}
+
+// Fill in rings between the given ones along smooth curves, and round the closed ends.
+function smooth(R) {
+  const fill = r => [r[0], r[1], r[2], r[3] || 0, r[4] || 0, r[5] || 2];
+  R = R.map(fill);
+  const out = [], pole = r => r[1] === 0;
+  for (let i = 0; i < R.length - 1; i++) {
+    const a = R[i], b = R[i + 1];
+    if (pole(a) || pole(b)) {
+      const [p, q] = pole(a) ? [b, a] : [a, b];
+      const steps = LOW ? [0, .55, .85] : [0, .4, .7, .9];
+      const ring = th => [p[0] + (q[0] - p[0]) * Math.sin(th), p[1] * Math.cos(th), p[2] * Math.cos(th), p[3] + (q[3] - p[3]) * Math.sin(th), p[4] + (q[4] - p[4]) * Math.sin(th), p[5]];
+      const rs = steps.map(t => ring(t * Math.PI / 2));
+      if (pole(a)) { out.push(a); for (let k = rs.length - 1; k >= 1; k--) out.push(rs[k]); }
+      else out.push(...rs);
+      continue;
+    }
+    const pr = R[i - 1], nx = R[i + 2], p0 = !pr || pole(pr) ? a : pr, p3 = !nx || pole(nx) ? b : nx;
+    const sub = LOW ? 1 : 2;
+    for (let k = 0; k < sub; k++) {
+      const t = k / sub, t2 = t * t, t3 = t2 * t;
+      out.push(a.map((_, j) => .5 * (2 * a[j] + (-p0[j] + b[j]) * t + (2 * p0[j] - 5 * a[j] + 4 * b[j] - p3[j]) * t2 + (-p0[j] + 3 * a[j] - 3 * b[j] + p3[j]) * t3)));
+    }
+  }
+  out.push(R[R.length - 1]);
+  return out;
+}
+
+// body parts, each built around the joint it turns on
 function partGeoms() {
-  const thigh = new THREE.CapsuleGeometry(.074, .33, 4, 10); thigh.translate(0, -.2, 0);
-  const shin = new THREE.CapsuleGeometry(.056, .34, 4, 10); shin.translate(0, -.2, 0);
-  const shoe = new THREE.CapsuleGeometry(.048, .15, 3, 8); shoe.rotateX(Math.PI / 2); shoe.scale(1.1, .8, 1); shoe.translate(0, -.45, .045);
-  const upper = new THREE.CapsuleGeometry(.05, .22, 4, 8); upper.translate(0, -.14, 0);
-  const fore = new THREE.CapsuleGeometry(.043, .2, 4, 8); fore.translate(0, -.13, 0);
-  const hand = new THREE.SphereGeometry(.042, 8, 6); hand.scale(.8, 1.2, .9); hand.translate(0, -.3, 0);
-  const torso = new THREE.CapsuleGeometry(.155, .3, 4, 12); torso.scale(1.2, 1, .64);
-  const pelvis = new THREE.CapsuleGeometry(.13, .08, 4, 10); pelvis.rotateZ(Math.PI / 2); pelvis.scale(1, 1, .74);
-  const neck = new THREE.CylinderGeometry(.045, .05, .11, 8);
-  const head = new THREE.SphereGeometry(.1, 14, 12); head.scale(.92, 1.15, 1.02);
-  const hair = new THREE.SphereGeometry(.106, 14, 8, 0, Math.PI * 2, 0, Math.PI * .55); hair.scale(.95, 1.1, 1.08);
-  const hairLong = mergeG([hair.clone(), new THREE.CapsuleGeometry(.07, .14, 3, 8).scale(1.35, 1, .55).translate(0, -.1, -.06)]);
-  const bag = new THREE.BoxGeometry(.08, .3, .26);
-  const nose = new THREE.ConeGeometry(.014, .036, 6); nose.rotateX(Math.PI / 2); nose.translate(0, -.012, .1);
-  const coat = new THREE.CylinderGeometry(.2, .245, .4, 14, 1, true); coat.scale(1, 1, .78);
-  const skirt = new THREE.CylinderGeometry(.16, .27, .42, 14, 1, true); skirt.scale(1, 1, .85);
-  const canopy = new THREE.ConeGeometry(.56, .26, 12, 1, true); canopy.translate(0, .13, 0);
+  const thigh = loft([[0, 0, 0], [-.015, .06, .066, .004], [-.05, .074, .084, .01], [-.12, .073, .082, .012], [-.22, .064, .072, .008], [-.32, .055, .059, .004], [-.39, .05, .054], [-.43, 0, 0]]);
+  const shin = loft([[.04, 0, 0], [.03, .05, .052], [-.02, .052, .056, -.004], [-.11, .053, .066, -.016], [-.2, .045, .054, -.01], [-.31, .033, .036, -.002], [-.38, .03, .033], [-.41, 0, 0]]);
+  // a shoe: heel to toe along z, with a flat sole
+  const shoe = loft([[-.065, 0, 0], [-.055, .036, .038], [-.02, .043, .05, -.004], [.05, .046, .046, .006], [.12, .044, .036, .012], [.16, .036, .026, .015], [.185, 0, 0, .016]], 16);
+  shoe.rotateX(Math.PI / 2);
+  { const P = shoe.attributes.position; for (let k = 0; k < P.count; k++) P.setY(k, Math.max(P.getY(k), -.03)); }
+  shoe.translate(0, -.43, .03); shoe.computeVertexNormals();
+  const upper = loft([[0, 0, 0], [-.012, .04, .048], [-.045, .05, .056], [-.09, .048, .052], [-.17, .044, .046], [-.25, .039, .041], [-.29, .037, .039], [-.32, 0, 0]], 14);
+  const fore = loft([[.03, 0, 0], [.02, .039, .04], [-.04, .043, .045], [-.12, .036, .036], [-.2, .028, .026], [-.245, .025, .022], [-.26, 0, 0]], 14);
+  // a relaxed hand, palm turned in, with a thumb
+  const hand = mergeG([
+    loft([[-.235, 0, 0], [-.245, .022, .026], [-.275, .02, .036, .004], [-.32, .018, .036, .006], [-.35, .016, .03, .006], [-.368, 0, 0, .006]], 12),
+    loft([[-.25, 0, 0, .02], [-.262, .01, .012, .028], [-.3, .009, .01, .035], [-.312, 0, 0, .036]], 8),
+  ]);
+  hand.translate(0, -.01, 0);
+  // torso: waist, ribcage, shoulders sloping into the neck
+  const torso = loft([[-.29, 0, 0], [-.28, .118, .084, -.004, 0, 2.3], [-.2, .122, .082, -.002, 0, 2.3], [-.1, .13, .086, .004, 0, 2.4], [0, .146, .094, .01, 0, 2.6],
+    [.08, .165, .1, .012, 0, 2.8], [.14, .19, .096, .008, 0, 2.6], [.18, .212, .09, .002, 0, 2.2], [.212, .178, .078, -.002, 0, 2.2], [.24, .12, .064, -.006, 0, 2.2], [.262, .072, .054, -.006], [.28, .05, .046, -.004], [.29, 0, 0, -.004]], 24);
+  const pelvis = loft([[.06, 0, 0], [.05, .118, .084, -.004, 0, 2.3], [0, .134, .09, -.006, 0, 2.4], [-.05, .148, .096, -.012, 0, 2.4], [-.09, .14, .09, -.01, 0, 2.3], [-.12, .1, .074, -.004], [-.135, 0, 0, -.002]], 22);
+  const neck = loft([[-.06, .052, .052], [0, .045, .047, .004], [.06, .042, .045, .008], [.075, 0, 0, .008]], 12);
+  // an egg-shaped head with a jaw and chin, and small ears
+  const headRings = [[-.122, 0, 0, .03], [-.112, .028, .03, .036], [-.094, .05, .058, .03], [-.066, .068, .08, .02], [-.034, .078, .093, .01], [0, .083, .1, .002], [.035, .085, .104, -.006], [.07, .078, .097, -.01], [.098, .06, .076, -.01], [.114, .032, .042, -.008], [.121, 0, 0, -.008]];
+  const ear = x => loft([[-.03, 0, 0], [-.022, .008, .016], [.012, .009, .02], [.024, 0, 0]], 8).translate(x, -.005, -.008);
+  const head = mergeG([loft(headRings, 20), ear(.083), ear(-.083)]);
+  // hair as a shell over the crown, lower at the back than at the front
+  const shell = (f, r) => [r[0], r[1] * f, r[2] * f, r[3], 0];
+  const crown = headRings.filter(r => r[0] >= .03).map(r => shell(1.05, r));
+  const hairTop = loft([[.03, .09, .11, -.009], ...crown.slice(1)], 20);
+  const hairBack = loft([[-.075, .07, .08, -.02], [-.03, .085, .096, -.012], [0, .089, .105, -.006], [.035, .091, .11, -.009]], 16, Math.PI * .58, Math.PI * 1.42);
+  const hair = mergeG([hairTop, hairBack]);
+  const hairLong = mergeG([hairTop.clone(), loft([[-.27, .07, .03, -.085], [-.2, .085, .045, -.08], [-.1, .092, .07, -.05], [0, .094, .108, -.008], [.03, .093, .112, -.007]], 16, Math.PI * .42, Math.PI * 1.58)]);
+  const bag = loft([[-.1, 0, 0], [-.09, .024, .1, 0, 0, 4], [.08, .022, .09, 0, 0, 4], [.09, 0, 0]], 14);
+  const nose = loft([[-.03, 0, 0, .085], [-.026, .012, .01, .092], [.012, .007, .008, .094], [.02, 0, 0, .09]], 8); nose.translate(0, -.012, 0);
+  const coat = loft([[-.22, .235, .19, -.004, 0, 2.3], [-.1, .2, .16, -.004, 0, 2.3], [.06, .165, .12, .002, 0, 2.4], [.22, .155, .108, .006, 0, 2.5]], 22);
+  const skirt = loft([[-.22, .26, .23, 0, 0, 2.2], [-.05, .2, .17], [.12, .155, .118, -.004, 0, 2.3], [.2, .138, .1, -.004, 0, 2.3]], 22);
+  const canopy = new THREE.ConeGeometry(.56, .26, 16, 1, true); canopy.translate(0, .13, 0);
   const shaft = new THREE.CylinderGeometry(.012, .012, .9, 5); shaft.translate(0, -.45, 0);
   const umb = mergeG([canopy, shaft]);
   return { thigh, shin, shoe, upper, fore, hand, torso, pelvis, neck, head, hair, hairLong, bag, nose, coat, skirt, umb };
@@ -75,7 +156,8 @@ export function createLife(scene, world) {
   const N = people.length;
   const parts = {};
   const mat2 = new THREE.MeshStandardMaterial({ roughness: .85, side: THREE.DoubleSide });
-  const mk = (name, g, m = mat) => { const im = new THREE.InstancedMesh(g, m, N); im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(im); parts[name] = im; };
+  const NOSHADOW = /^(hand|nose|shoe|bag|hair|neck)/;
+  const mk = (name, g, m = mat) => { const im = new THREE.InstancedMesh(g, m, N); im.castShadow = !NOSHADOW.test(name); im.receiveShadow = true; im.frustumCulled = false; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(im); parts[name] = im; };
   for (const name of ['thighL', 'thighR', 'shinL', 'shinR', 'shoeL', 'shoeR', 'upperL', 'upperR', 'foreL', 'foreR', 'handL', 'handR', 'torso', 'pelvis', 'neck', 'head', 'hair', 'hairLong', 'bag', 'nose', 'umb']) {
     mk(name, G[name.replace(/[LR]$/, '')]);
   }
@@ -231,17 +313,17 @@ export function createLife(scene, world) {
       const legA = sw * .48, armA = sw * .38, c = moving ? Math.cos(p.phase) : 0;
       // knees bend while the leg swings forward; elbows stay a little bent
       const kL = moving ? Math.max(0, -c) * .85 + .06 : .04, kR = moving ? Math.max(0, c) * .85 + .06 : .04;
-      leg('L', i, .09, legA, kL); leg('R', i, -.09, -legA, kR);
-      arm('L', i, .2, -armA, .08, moving ? -.3 - Math.max(0, armA) * .4 : -.12);
-      arm('R', i, -.2, armA, -.08, moving ? -.3 - Math.max(0, -armA) * .4 : -.12);
+      leg('L', i, .082, legA, kL); leg('R', i, -.082, -legA, kR);
+      arm('L', i, .178, -armA, .08, moving ? -.3 - Math.max(0, armA) * .4 : -.12);
+      arm('R', i, -.178, armA, -.08, moving ? -.3 - Math.max(0, -armA) * .4 : -.12);
       setPart('pelvis', i, 0, .95, 0, 0); setPart('torso', i, 0, 1.24, 0, moving ? .05 : 0);
       setPart('neck', i, 0, 1.52, .005, 0);
       setPart('head', i, 0, 1.635, .012, 0); setPart('nose', i, 0, 1.635, .012, 0);
-      if (p.longHair) { setPart('hairLong', i, 0, 1.65, -.006, -.12); hide('hair', i); } else { setPart('hair', i, 0, 1.65, -.006, -.15); hide('hairLong', i); }
+      if (p.longHair) { setPart('hairLong', i, 0, 1.635, .012, 0); hide('hair', i); } else { setPart('hair', i, 0, 1.635, .012, 0); hide('hairLong', i); }
       if (p.coat) setPart('coat', i, 0, .84, 0, moving ? .03 : 0); else hide('coat', i);
       if (p.skirt) setPart('skirt', i, 0, .78, 0, 0); else hide('skirt', i);
       if (rainy && p.umbrella) setPart('umb', i, .12, 2.02, .08, .08, -.06); else hide('umb', i);
-      if (p.hasBag) setPart('bag', i, .27, 1.05, 0, -armA * .5); else hide('bag', i);
+      if (p.hasBag) setPart('bag', i, .24, .98, -.02, -armA * .5); else hide('bag', i);
     }
     for (const k in parts) parts[k].instanceMatrix.needsUpdate = true;
 

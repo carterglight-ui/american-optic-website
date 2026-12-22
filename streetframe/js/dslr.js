@@ -1,7 +1,7 @@
 // The camera you hold: a DSLR-style body built from primitives, with a live
 // rear screen and an info overlay drawn on a canvas.
 import * as THREE from 'three';
-import { leather } from './textures.js?v=20261221b';
+import { leather } from './textures.js?v=20261222a';
 
 function rrect(w, h, r) {
   const s = new THREE.Shape(), x = -w / 2, y = -h / 2;

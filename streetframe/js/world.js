@@ -1,7 +1,7 @@
 // The city: streets, blocks, buildings, props, sky and light.
 import * as THREE from 'three';
-import { Geo, M4, rayBox } from './geo.js?v=20261221b';
-import * as T from './textures.js?v=20261221b';
+import { Geo, M4, rayBox } from './geo.js?v=20261222a';
+import * as T from './textures.js?v=20261222a';
 
 export const HX = -112;
 export const XS = [-90, -30, 30, 90], ZS = [-90, -30, 30, 90], LIM = 150, BOUND = 136;
@@ -68,8 +68,21 @@ export const SKYMETA = {
   rain: { k: .3145, Esky: 4.6699, sun: null },
 };
 
-export function loadImage(src) {
-  return new Promise((res, rej) => { const i = new Image(); i.decoding = 'async'; i.onload = () => res(i); i.onerror = () => rej(new Error('Could not load ' + src)); i.src = src; });
+// Phones get smaller sky and road images and keep one sky in memory at a time.
+export let LOW = false;
+export const setLow = v => { LOW = v; };
+export const diag = { tex: 0, texTotal: 0, sky: '', errors: [] };
+const imgEl = src => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('Could not load ' + src)); i.src = src; });
+// Read the file's bytes first and show them from a blob: address, which every viewer allows;
+// fall back to loading the file directly.
+export async function loadImage(src) {
+  try {
+    const r = await fetch(src);
+    if (!r.ok) throw new Error(src + ': ' + r.status);
+    return await imgEl(URL.createObjectURL(await r.blob()));
+  } catch (e) {
+    try { return await imgEl(src); } catch (e2) { diag.errors.push(String(e.message || e)); throw e2; }
+  }
 }
 export const TEXTURES = ['road_d', 'road_n', 'road_r', 'walk_d', 'walk_n', 'walk_r', 'cobble_d', 'cobble_n', 'cobble_r', 'granite_d', 'granite_n', 'granite_r',
   'grass_d', 'grass_n', 'grass_r', 'brick_d', 'brick_n', 'bark_d', 'bark_n', 'sandstone_d', 'sandstone_n', 'plaster_g', 'plaster_n', 'concrete_g', 'concrete_n',
@@ -77,7 +90,9 @@ export const TEXTURES = ['road_d', 'road_n', 'road_r', 'walk_d', 'walk_n', 'walk
 // Photo textures; any that fail to load fall back to the drawn ones.
 export async function loadTextures(onProgress = () => { }) {
   const A = {}; let n = 0;
-  await Promise.all(TEXTURES.map(k => loadImage(`tex/${k}.jpg`).then(i => { A[k] = i; }, () => { A[k] = null; }).then(() => onProgress(++n / TEXTURES.length))));
+  diag.texTotal = TEXTURES.length;
+  const file = k => LOW && k.startsWith('road_') ? `tex/${k}_m.jpg` : `tex/${k}.jpg`;
+  await Promise.all(TEXTURES.map(k => loadImage(file(k)).then(i => { A[k] = i; diag.tex++; }, () => { A[k] = null; }).then(() => onProgress(++n / TEXTURES.length))));
   return A;
 }
 
@@ -674,7 +689,10 @@ export function buildWorld(renderer, A = {}, onProgress = () => { }, opt = {}) {
   function setWeather(w) { weather = w; apply(); }
   const skyId = () => weather === 'rain' ? 'rain' : weather === 'overcast' ? 'overcast' : time;
   const skyImgs = {};
-  const getSky = id => skyImgs[id] ||= loadImage(`sky/${id}.jpg`).catch(() => null);
+  const getSky = id => {
+    if (LOW) for (const k in skyImgs) if (k !== id) delete skyImgs[k];
+    return skyImgs[id] ||= loadImage(`sky/${id}${LOW ? '_m' : ''}.jpg`).catch(() => null);
+  };
   let skyTok = 0, skyKey = '', lit = null, litResolve;
   const litOnce = new Promise(r => litResolve = r);
 
@@ -696,7 +714,11 @@ export function buildWorld(renderer, A = {}, onProgress = () => { }, opt = {}) {
     rain.visible = wet;
     world.night = n; world.weather = weather;
     const id = skyId(), tok = ++skyTok;
-    getSky(id).then(img => { if (tok === skyTok) light(id, img); });
+    getSky(id).then(img => {
+      if (tok !== skyTok) return;
+      try { light(id, img); diag.sky = img ? 'photo' : 'failed'; }
+      catch (e) { diag.sky = 'error'; diag.errors.push('sky: ' + (e.message || e)); world.skyFailed = true; procedural(); }
+    });
   }
 
   // Sky photo, image based light, sun and fog for the current time and weather.
@@ -715,9 +737,9 @@ export function buildWorld(renderer, A = {}, onProgress = () => { }, opt = {}) {
       const tinted = tint && (tint[0] !== 1 || tint[1] !== 1 || tint[2] !== 1);
       let bg;
       if (tinted) {
-        const c = document.createElement('canvas'); c.width = 2048; c.height = 1024;
-        const x = c.getContext('2d'); x.drawImage(img, 0, 0, 2048, 1024);
-        x.globalCompositeOperation = 'multiply'; x.fillStyle = `rgb(${tint.map(v => Math.round(v * 255)).join(',')})`; x.fillRect(0, 0, 2048, 1024);
+        const W = LOW ? 1024 : 2048, c = document.createElement('canvas'); c.width = W; c.height = W / 2;
+        const x = c.getContext('2d'); x.drawImage(img, 0, 0, W, W / 2);
+        x.globalCompositeOperation = 'multiply'; x.fillStyle = `rgb(${tint.map(v => Math.round(v * 255)).join(',')})`; x.fillRect(0, 0, W, W / 2);
         bg = new THREE.CanvasTexture(c);
       } else { bg = new THREE.Texture(img); bg.needsUpdate = true; }
       bg.mapping = THREE.EquirectangularReflectionMapping; bg.colorSpace = THREE.SRGBColorSpace;
@@ -787,7 +809,7 @@ export function buildWorld(renderer, A = {}, onProgress = () => { }, opt = {}) {
     litResolve();
   }
   // fetch the other skies once the game is running, so switching is instant
-  const preloadSkies = () => Object.keys(SKYMETA).forEach(getSky);
+  const preloadSkies = () => { if (!LOW) Object.keys(SKYMETA).forEach(getSky); };
 
   const ph = { x: 'g', z: 'r' };
   function update(dt, t, px, pz) {
